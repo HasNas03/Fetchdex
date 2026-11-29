@@ -11,7 +11,7 @@ from pathlib import Path
 from source.semantic import semantic_search
 from source.rag import REFUSAL, rag_search
 
-DATASET_PATH = Path("evaluation/golden_dataset.json")
+DATASET_PATH = Path(__file__).with_name("golden_dataset.json")
 
 # -----------------------------------------------------------------------------------------------------------------------------
 # 1. load golden dataset
@@ -156,11 +156,11 @@ def main() -> None:
     """
     run either:
 
-    python -m source.evaluation retrieval
+    python -m evaluation.run retrieval
 
     or:
 
-    python -m source.evaluation rag
+    python -m evaluation.run rag
 
     optional:
     --k 5

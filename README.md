@@ -1,9 +1,9 @@
 # Fetchdex
 
-Fetchdex searches your local `.txt` and `.md` notes from the terminal.
+Fetchdex searches local `.txt` and `.md` notes through a FastAPI application.
 
-- `search` returns relevant document passages without an LLM.
-- `ask` uses those passages to generate a grounded Qwen answer.
+- `GET /search` returns relevant document passages without an LLM.
+- `POST /ask` uses retrieved passages to generate a grounded Qwen answer.
 
 ## First-time setup
 
@@ -15,45 +15,47 @@ python -m pip install -r requirements.txt
 ollama pull qwen3:1.7b
 ```
 
-## Use Fetchdex
+## Run Fetchdex
 
-Starting from a newly opened terminal:
-
-### 1. Enter the project and activate its environment
+Starting from a new terminal:
 
 ```bash
 cd ~/Desktop/Fetchdex
-source .venv/bin/activate
+./run.sh
 ```
 
-### 2. Index a file or folder
+The script starts Ollama when needed and then starts FastAPI. Press `Ctrl+C` to
+stop Fetchdex.
 
-Provide the path to one `.txt`/`.md` file or a folder containing them:
+API startup automatically indexes the `.txt` and `.md` files in `documents/`.
+Restart the API after changing those files.
+
+Open the interactive API page:
+
+<http://127.0.0.1:8000/docs>
+
+## Example requests
+
+Semantic search:
 
 ```bash
-python fetchdex index "/Users/yourname/Documents/notes"
+curl --get "http://127.0.0.1:8000/search" \
+  --data-urlencode "query=what is switch in Java" \
+  --data-urlencode "chunks=3"
 ```
 
-Relative paths also work:
+Grounded RAG:
 
 ```bash
-python fetchdex index "documents"
+curl -X POST "http://127.0.0.1:8000/ask" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"what is switch in Java"}'
 ```
 
-Run `index` again only after adding, editing, or deleting files at that path.
-
-### 3.1. Semantic Search (without an LLM)
+## Tests and evaluation
 
 ```bash
-python fetchdex search "what is switch in Java" --chunks 3
+python -m unittest discover -s tests -v
+python -m evaluation.run retrieval
+python -m evaluation.run rag
 ```
-
-### 3.2. RAG Search (Qwen)
-
-Run `ollama serve` in a separate terminal. Then run:
-
-```bash
-python fetchdex ask "what is switch in Java" --chunks 3
-```
-
-`--chunks` is optional and defaults to `3`.
