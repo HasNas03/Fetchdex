@@ -56,7 +56,7 @@ def search(query: str = Query(..., min_length=1, max_length=1000), chunks: int =
 
 @app.post("/ask")
 def ask(request: AskRequest):
-    """answer a question using retrieved document evidence"""
+    """let the model answer directly or use retrieved document evidence"""
     if not request.question.strip(): raise HTTPException(status_code=400, detail="Question cannot be empty.")
 
     try:
@@ -64,6 +64,7 @@ def ask(request: AskRequest):
         return {
             "query": request.question,
             "answer": response["answer"],
+            "answer_source": response["answer_source"],
             "retrieved_sources": response["retrieved_sources"],
         }
     except ValueError as error:

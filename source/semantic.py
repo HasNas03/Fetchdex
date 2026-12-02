@@ -1,5 +1,6 @@
 # responsible for indexing knowledge base and performing semantic search
 
+import json
 from functools import lru_cache
 from pathlib import Path
 import chromadb
@@ -216,3 +217,15 @@ def semantic_search(query: str, k: int = 3) -> list[dict]:
         }
         for text, metadata in zip(documents, metadatas)
     ]
+
+def search_documents(query: str, k: int = 3) -> str:
+    """
+    wrapper function for semantic_search() that returns a JSON string instead of a list of dicts
+
+    query: question to search for in documents
+    k: number of relevant chunks to return
+
+    Returns a JSON string containing the matching document chunks, with sources
+    """
+    results = semantic_search(query, k)
+    return json.dumps({"results": results})
