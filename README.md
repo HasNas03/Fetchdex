@@ -3,7 +3,7 @@
 Fetchdex searches local `.txt` and `.md` notes through a FastAPI application.
 
 - `GET /search` returns relevant document passages without an LLM.
-- `POST /ask` uses retrieved passages to generate a grounded Qwen answer.
+- `POST /ask` lets Claude answer normally or retrieve supporting document passages.
 
 ## First-time setup
 
@@ -12,7 +12,8 @@ cd ~/Desktop/Fetchdex
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-ollama pull qwen3:1.7b
+aws sso login --profile fetchdex
+export AWS_PROFILE=fetchdex
 ```
 
 ## Run Fetchdex
@@ -21,11 +22,10 @@ Starting from a new terminal:
 
 ```bash
 cd ~/Desktop/Fetchdex
-./run.sh
+uvicorn source.api:app --reload
 ```
 
-The script starts Ollama when needed and then starts FastAPI. Press `Ctrl+C` to
-stop Fetchdex.
+Fetchdex uses your AWS profile to call Amazon Bedrock. Press `Ctrl+C` to stop it.
 
 API startup automatically indexes the `.txt` and `.md` files in `documents/`.
 Restart the API after changing those files.

@@ -1,5 +1,6 @@
 """Focused checks for document indexing, semantic search, and grounded RAG."""
 
+import json
 import types
 import unittest
 from unittest.mock import patch
@@ -72,29 +73,55 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(collection.deleted, ["old.txt-0"])
 
     def test_grounded_rag_answer(self):
-        response = types.SimpleNamespace(
-            message=types.SimpleNamespace(content="AWS DMS.")
-        )
+        tool_request = {
+            "output": {
+                "message": {
+                    "role": "assistant",
+                    "content": [{"toolUse": {
+                        "toolUseId": "tool-1",
+                        "name": "search_documents",
+                        "input": {"query": "Which service migrates databases?"},
+                    }}],
+                }
+            }
+        }
+        final_response = {
+            "output": {
+                "message": {
+                    "role": "assistant",
+                    "content": [{"text": "AWS DMS."}],
+                }
+            }
+        }
         with (
-            patch.object(rag, "semantic_search", return_value=[SEARCH_RESULT]),
-            patch.object(rag, "chat", return_value=response) as model,
+            patch.object(
+                rag,
+                "semantic_wrapper",
+                return_value=json.dumps({"results": [SEARCH_RESULT]}),
+            ),
+            patch.object(
+                rag.bedrock,
+                "converse",
+                side_effect=[tool_request, final_response],
+            ) as model,
         ):
             result = rag.rag_search("Which service migrates databases?")
-        self.assertEqual(result["sources"], ["test_doc2.txt"])
+        self.assertEqual(result["retrieved_sources"], ["test_doc2.txt"])
+        self.assertEqual(result["answer_source"], "documents")
         self.assertEqual(result["answer"], "AWS DMS.")
-        prompt = model.call_args.kwargs["messages"][0]["content"]
-        self.assertNotIn("[SOURCE", prompt)
+        self.assertEqual(model.call_count, 2)
 
     def test_rag_handles_empty_model_response(self):
-        response = types.SimpleNamespace(message=types.SimpleNamespace(content=None))
-        with (
-            patch.object(rag, "semantic_search", return_value=[SEARCH_RESULT]),
-            patch.object(rag, "chat", return_value=response),
-        ):
+        response = {
+            "output": {
+                "message": {"role": "assistant", "content": []}
+            }
+        }
+        with patch.object(rag.bedrock, "converse", return_value=response):
             result = rag.rag_search("Which service migrates databases?")
         self.assertEqual(
             result["answer"],
-            "The local language model returned an empty response.",
+            "The language model returned an empty response.",
         )
 
     def test_api_exposes_two_workflows_and_health(self):
@@ -106,7 +133,8 @@ class WorkflowTests(unittest.TestCase):
                 "rag_search",
                 return_value={
                     "answer": "AWS DMS.",
-                    "sources": ["test_doc2.txt"],
+                    "answer_source": "documents",
+                    "retrieved_sources": ["test_doc2.txt"],
                 },
             ),
             TestClient(api.app) as client,
@@ -119,6 +147,7 @@ class WorkflowTests(unittest.TestCase):
                     "query": "migration",
                     "results": [
                         {
+                            "text": "AWS DMS can migrate databases.",
                             "source": "test_doc2.txt",
                         }
                     ],
@@ -132,7 +161,8 @@ class WorkflowTests(unittest.TestCase):
                 {
                     "query": "migration",
                     "answer": "AWS DMS.",
-                    "sources": ["test_doc2.txt"],
+                    "answer_source": "documents",
+                    "retrieved_sources": ["test_doc2.txt"],
                 },
             )
             self.assertEqual(client.get("/health").json(), {"status": "ok"})

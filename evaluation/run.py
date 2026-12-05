@@ -107,10 +107,10 @@ def evaluate_rag(case: dict, k: int = 3) -> dict:
     # check whether answerable cases return one of their expected source files
     if should_answer:
         source_behavior_correct = bool(
-            set(response["sources"]) & set(case["expected_sources"])
+            set(response["retrieved_sources"]) & set(case["expected_sources"])
         )
     else:
-        source_behavior_correct = not response["sources"]
+        source_behavior_correct = not response["retrieved_sources"]
 
     return {
         "id": case["id"],
