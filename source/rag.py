@@ -1,8 +1,7 @@
 """let the local model answer directly or retrieve supporting documents"""
 import json
-from typing import Any
 from ollama import Message, chat
-from source.semantic import search_documents
+from source.semantic import semantic_wrapper
 
 MODEL_NAME = "qwen3:1.7b"
 REFUSAL = ("I couldn't find an answer to the query in the provided documents. "
@@ -27,28 +26,29 @@ def rag_search(question: str, k: int = 3) -> dict:
     answer_source = "general"
 
     try:
-        # first call, the model either answers directly or requests document search
+        # first call to LLM, it either answers directly or requests document search
         response = chat(
             model=MODEL_NAME,
             messages=messages,
-            tools=[search_documents],
+            tools=[semantic_wrapper],
         )
 
         # now a response from chat() is available, which may contain tool calls
-
         tool_calls = response.message.tool_calls or []
+
+        # if tool is called
         if tool_calls:
             answer_source = "documents"
             messages.append(response.message)
 
             # execute each requested document search and return its results to the model.
             for tool_call in tool_calls:
-                if tool_call.function.name != "search_documents":
+                if tool_call.function.name != "semantic_wrapper":
                     continue
 
                 arguments = dict(tool_call.function.arguments)
                 arguments["k"] = k
-                tool_output = search_documents(**arguments)
+                tool_output = semantic_wrapper(**arguments)
                 results = json.loads(tool_output)["results"]
                 sources.extend(
                     result["metadata"]["source"] for result in results
@@ -59,7 +59,7 @@ def rag_search(question: str, k: int = 3) -> dict:
                     "content": tool_output,
                 })
 
-            # second call: generate the grounded answer from the retrieved passages.
+            # second call: generate the answer from the retrieved passages
             response = chat(model=MODEL_NAME, messages=messages)
 
     except Exception as error:

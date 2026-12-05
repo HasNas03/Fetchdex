@@ -160,27 +160,26 @@ def index_documents() -> int:
     # 3. get chroma collection and its currently stored ids
     collection = get_collection()
     existing_ids = collection.get()["ids"]
-
     # clear the old index if no source content exists
     if not chunks:
         if existing_ids:
             collection.delete(ids=existing_ids)
         return 0
 
-    # 4. get embedding model
+    # 4. embed chunks
     model = SentenceTransformer(EMBEDDING_MODEL)
-    # 5. embed chunks
     embedded_chunks = embed_documents(model, chunks)
-    # 6. insert new chunks and update chunks with existing ids
+
+    # 5. insert new chunks/update chunks with existing ids
     store_embeds(collection, embedded_chunks)
 
-    # 7. delete stored chunks that no longer exist in the source documents
+    # 6. delete stored chunks that no longer exist in the source documents
     current_ids = {chunk["chunk_id"] for chunk in embedded_chunks}
     stale_ids = [chunk_id for chunk_id in existing_ids if chunk_id not in current_ids]
     if stale_ids:
         collection.delete(ids=stale_ids)
 
-    # 8. return total stored chunk count
+    # 7. return total stored chunk count
     return collection.count()
  
 # -----------------------------------------------------------------------------------------------------------------------------
@@ -218,7 +217,7 @@ def semantic_search(query: str, k: int = 3) -> list[dict]:
         for text, metadata in zip(documents, metadatas)
     ]
 
-def search_documents(query: str, k: int = 3) -> str:
+def semantic_wrapper(query: str, k: int = 3) -> str:
     """
     wrapper function for semantic_search() that returns a JSON string instead of a list of dicts
 

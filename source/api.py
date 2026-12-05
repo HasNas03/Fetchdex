@@ -6,10 +6,9 @@ from pydantic import BaseModel, Field
 from source.rag import rag_search
 from source.semantic import index_documents, semantic_search
 
-
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """synchronize the documents folder once when the API starts"""
+    """embed the documents folder once when the API starts"""
     index_documents()
     print("----------------------------------------")
     print("DOCUMENT INDEXING COMPLETE.")
@@ -27,7 +26,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="Fetchdex",description="Semantic search and RAG API.",version="2.0.0",lifespan=lifespan,)
 
 class AskRequest(BaseModel):
-    """validate the JSON body sent to the ask endpoint"""
+    """validate JSON body sent to /ask"""
     question: str = Field(..., min_length=1, max_length=1000)
 
 # semantic search endpoint
